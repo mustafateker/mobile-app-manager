@@ -148,3 +148,191 @@ export type TrinkowUsersResponse = {
   total_pages: number;
 };
 
+export type KocumBenimConfig = {
+  posthogConfigured: boolean;
+  posthogConnected: boolean;
+  posthogProjectId: string;
+  posthogHost: string;
+  hasPosthogApiKey: boolean;
+  mongodbConfigured: boolean;
+  mongodbConnected: boolean;
+  mongodbDb: string;
+  revenuecatConfigured: boolean;
+  revenuecatConnected: boolean;
+};
+
+export type KocumBenimDailyPoint = {
+  date: string;
+  newUsers: number;
+  activeUsers: number;
+  focusMinutes: number;
+  focusSessions: number;
+  tasksCompleted: number;
+  questionsAsked: number;
+  posthogEvents: number;
+};
+
+export type KocumBenimGradeStat = {
+  grade: string;
+  studentCount: number;
+  percentage: number;
+  avgXp: number;
+  avgStreak: number;
+  onboardingRate: number;
+};
+
+export type KocumBenimEventStat = {
+  event: string;
+  label: string;
+  count: number;
+  uniqueUsers: number;
+};
+
+export type KocumBenimPlatformStat = {
+  name: string;
+  count: number;
+  percentage: number;
+};
+
+export type KocumBenimPremiumSummary = {
+  proStudentsActive: number;
+  proMonthlyCount: number;
+  proYearlyCount: number;
+  proLifetimeCount: number;
+  proTrialCount: number;
+  proAppStoreCount: number;
+  proPlayStoreCount: number;
+  proSandboxCount: number;
+  estimatedMrrTry: number;
+  estimatedArrTry: number;
+  studentProConversionRate: number;
+  revenuecatSource: 'revenuecat' | 'posthog' | 'unconfigured' | string;
+  totalTeachers: number;
+  activePremiumTeachers: number;
+  lifetimePremiumTeachers: number;
+  expiredPremiumTeachers: number;
+  freeTeachers: number;
+  paywallOpened: number;
+  paywallPurchased: number;
+  paywallRestored: number;
+  paywallDismissed: number;
+  paywallErrors: number;
+  purchasesRestored: number;
+  paywallConversionRate: number;
+  steps: FunnelStep[];
+};
+
+export type KocumBenimEngagement = {
+  dau: number;
+  wau: number;
+  mau: number;
+  stickinessPct: number;
+  newToday: number;
+  newLast7d: number;
+  newLast30d: number;
+  totalStudents: number;
+  totalTeachers: number;
+  totalAdmins: number;
+  onboardingCompleted: number;
+  onboardingPending: number;
+  onboardingRate: number;
+  studentsWithCoach: number;
+  independentStudents: number;
+  pushTokenUsers: number;
+  pushCoverageRate: number;
+  activeStreakUsers: number;
+  avgStreak: number;
+  maxStreak: number;
+  totalXp: number;
+  focusSessionsTotal: number;
+  focusSessionsPeriod: number;
+  focusMinutesTotal: number;
+  focusMinutesPeriod: number;
+  focusAvgMinutes: number;
+  focusCompletionRate: number;
+  tasksTotal: number;
+  tasksCompleted: number;
+  tasksCompletionRate: number;
+  tasksPeriodCompleted: number;
+  questionsTotal: number;
+  questionsAnswered: number;
+  questionsResolutionRate: number;
+  questionsPeriod: number;
+  lessonsTotal: number;
+  lessonsUpcoming: number;
+  notificationsTotal: number;
+  notificationsRead: number;
+  notificationsReadRate: number;
+  authProviders: Record<string, number>;
+};
+
+export type KocumBenimAnalyticsOverview = {
+  config: KocumBenimConfig;
+  timeRange: string;
+  behaviorSummary: string;
+  engagement: KocumBenimEngagement;
+  premium: KocumBenimPremiumSummary;
+  activationFunnel: FunnelStep[];
+  dailyTrend: KocumBenimDailyPoint[];
+  gradeDistribution: KocumBenimGradeStat[];
+  posthogTotalEvents: number;
+  posthogActiveUsers: number;
+  posthogTopScreen: string;
+  screens: ScreenView[];
+  topEvents: KocumBenimEventStat[];
+  osBreakdown: KocumBenimPlatformStat[];
+  cityBreakdown: KocumBenimPlatformStat[];
+  appVersions: KocumBenimPlatformStat[];
+  recentEvents: LiveEvent[];
+};
+
+export type KocumBenimUserPremium = {
+  active: boolean;
+  source: string;
+  plan: string | null;
+  store: string | null;
+  expiresAt: string | null;
+  lifetime: boolean;
+  environment: string | null;
+};
+
+export type KocumBenimUser = {
+  id: number;
+  name: string;
+  email: string;
+  role: 'student' | 'teacher' | 'admin' | string;
+  grade: string | null;
+  provider: 'email' | 'google' | 'apple' | string;
+  createdAt: string | null;
+  isToday: boolean;
+  lastActiveDate: string | null;
+  isActiveToday: boolean;
+  isActive7d: boolean;
+  onboardingCompleted: boolean;
+  hasPushToken: boolean;
+  teacherName: string | null;
+  streak: number;
+  xp: number;
+  focusMinutes: number;
+  focusSessions: number;
+  tasksCompleted: number;
+  tasksTotal: number;
+  questionsCount: number;
+  premium: KocumBenimUserPremium;
+};
+
+export type KocumBenimUsersResponse = {
+  items: KocumBenimUser[];
+  totalUsers: number;
+  totalStudents: number;
+  totalTeachers: number;
+  todayUsers: number;
+  active7dUsers: number;
+  premiumUsers: number;
+  onboardingDoneUsers: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+  mongodbConnected: boolean;
+  revenuecatConnected: boolean;
+};
