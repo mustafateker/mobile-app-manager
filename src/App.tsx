@@ -9,6 +9,7 @@ import { AsoBeastPanelPage } from './pages/AsoBeastPanelPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { MapsPage } from './pages/MapsPage';
 import { TrinkowAnalyticsPage } from './pages/TrinkowAnalyticsPage';
+import { KocumBenimAnalyticsPage } from './pages/KocumBenimAnalyticsPage';
 import { Shell } from './components/Shell';
 
 export function App() {
@@ -20,6 +21,8 @@ export function App() {
     <Route path="/" element={<DashboardPage />} />
     <Route path="/apps" element={<AppsPage />} />
     <Route path="/trinkow-analytics" element={<TrinkowAnalyticsPage />} />
+    <Route path="/kocum-benim-analytics" element={<KocumBenimAnalyticsPage />} />
+    <Route path="/kocumbenim-analytics" element={<KocumBenimAnalyticsPage />} />
     <Route path="/aso" element={<AsoPage />} />
     <Route path="/asobeast" element={<AsoBeastPanelPage />} />
     <Route path="/maps" element={<MapsPage />} />
