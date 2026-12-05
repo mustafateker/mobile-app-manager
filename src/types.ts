@@ -154,11 +154,17 @@ export type KocumBenimConfig = {
   posthogProjectId: string;
   posthogHost: string;
   hasPosthogApiKey: boolean;
+  posthogError?: string | null;
+  posthogHint?: string | null;
   mongodbConfigured: boolean;
   mongodbConnected: boolean;
   mongodbDb: string;
+  mongodbError?: string | null;
+  mongodbHint?: string | null;
   revenuecatConfigured: boolean;
   revenuecatConnected: boolean;
+  revenuecatError?: string | null;
+  revenuecatHint?: string | null;
 };
 
 export type KocumBenimDailyPoint = {
