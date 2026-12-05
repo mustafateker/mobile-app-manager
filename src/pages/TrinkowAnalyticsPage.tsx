@@ -9,12 +9,14 @@ import {
   Check,
   CheckCircle2,
   Clock,
+  Code2,
   Compass,
   Copy,
   CreditCard,
   Crown,
   ExternalLink,
   Eye,
+  Globe,
   KeyRound,
   Layers,
   RefreshCw,
@@ -23,12 +25,14 @@ import {
   Smartphone,
   Sparkles,
   Trash2,
+  TrendingUp,
   UserCheck,
   Users,
   UserX,
   X,
 } from 'lucide-react';
 import { api } from '../api';
+import { AnalyticsJsonExportModal } from '../components/AnalyticsJsonExportModal';
 import type { AnalyticsOverview, TrinkowUser, TrinkowUsersResponse } from '../types';
 
 export function TrinkowAnalyticsPage() {
@@ -42,6 +46,7 @@ export function TrinkowAnalyticsPage() {
   const [apiKeyInput, setApiKeyInput] = useState('');
   const [saveLoading, setSaveLoading] = useState(false);
   const [saveMessage, setSaveMessage] = useState<string | null>(null);
+  const [exportModalOpen, setExportModalOpen] = useState(false);
 
   // Users tab state
   const [usersData, setUsersData] = useState<TrinkowUsersResponse | null>(null);
@@ -104,7 +109,7 @@ export function TrinkowAnalyticsPage() {
   }, [userPage, userFilter]);
 
   useEffect(() => {
-    if (activeTab === 'analytics' && !analyticsData) {
+    if (activeTab === 'analytics') {
       fetchAnalytics(timeRange);
     }
   }, [activeTab, timeRange]);
@@ -271,6 +276,17 @@ export function TrinkowAnalyticsPage() {
           >
             <Activity size={16} />
             <span>Davranış & Huni Analitiği</span>
+          </button>
+
+          <button
+            type="button"
+            className="primary compact"
+            onClick={() => setExportModalOpen(true)}
+            style={{ display: 'inline-flex', alignItems: 'center', gap: 6, marginLeft: 4 }}
+            title="Trinkow verilerini tarih aralığına göre filtreleyip AI için JSON olarak kopyala"
+          >
+            <Code2 size={14} />
+            <span>AI İçin JSON</span>
           </button>
         </div>
       </section>
@@ -1094,9 +1110,11 @@ export function TrinkowAnalyticsPage() {
                 </div>
                 <div>
                   <span className="metric-icon green"><Users /></span>
-                  <p>Aktif Kullanıcı</p>
+                  <p>Aktif Kullanıcı (DAU / WAU / MAU)</p>
                   <strong>{analyticsData.activeUsers.toLocaleString('tr-TR')}</strong>
-                  <small>Tekil cihaz / kullanıcı oturumu</small>
+                  <small>
+                    DAU: <strong>{analyticsData.dau ?? 0}</strong> · 7g: <strong>{analyticsData.wau ?? 0}</strong> · 30g: <strong>{analyticsData.mau ?? 0}</strong> · Yapışkanlık: <strong>%{analyticsData.stickinessPct ?? 0}</strong>
+                  </small>
                 </div>
                 <div>
                   <span className="metric-icon violet"><Compass /></span>
@@ -1287,6 +1305,116 @@ export function TrinkowAnalyticsPage() {
                   </table>
                 </div>
               </div>
+
+              {/* DEEPER TRINKOW ANALYTICS: TOP FEATURES & DAILY TREND */}
+              {((analyticsData.topEvents && analyticsData.topEvents.length > 0) ||
+                (analyticsData.dailyTrend && analyticsData.dailyTrend.length > 0)) && (
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))', gap: 18, marginTop: 28 }}>
+                  {analyticsData.topEvents && analyticsData.topEvents.length > 0 && (
+                    <div className="table-card">
+                      <div style={{ padding: '18px 22px', borderBottom: '1px solid #edf0ed' }}>
+                        <span className="eyebrow"><Sparkles size={13} /> ÖZELLİK KULLANIMI</span>
+                        <h3 style={{ margin: '4px 0 0' }}>En Sık Tetiklenen Ürün Eylemleri</h3>
+                      </div>
+                      <div style={{ overflowX: 'auto' }}>
+                        <table>
+                          <thead>
+                            <tr>
+                              <th>EYLEM</th>
+                              <th>TOPLAM</th>
+                              <th>TEKİL KULLANICI</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {analyticsData.topEvents.map((ev) => (
+                              <tr key={ev.event}>
+                                <td>
+                                  <strong>{ev.label}</strong>
+                                  <div style={{ fontSize: 11, color: '#88958c', fontFamily: 'monospace' }}>{ev.event}</div>
+                                </td>
+                                <td><strong>{ev.count.toLocaleString('tr-TR')}</strong></td>
+                                <td>{ev.uniqueUsers.toLocaleString('tr-TR')}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  )}
+
+                  {analyticsData.dailyTrend && analyticsData.dailyTrend.length > 0 && (
+                    <div className="table-card">
+                      <div style={{ padding: '18px 22px', borderBottom: '1px solid #edf0ed' }}>
+                        <span className="eyebrow"><TrendingUp size={13} /> GÜNLÜK AKTİVİTE TRENDİ</span>
+                        <h3 style={{ margin: '4px 0 0' }}>Gün Bazlı Olay & Tekil Kullanıcı</h3>
+                      </div>
+                      <div style={{ overflowX: 'auto' }}>
+                        <table>
+                          <thead>
+                            <tr>
+                              <th>TARİH</th>
+                              <th>AKTİF KULLANICI</th>
+                              <th>TOPLAM OLAY</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {[...analyticsData.dailyTrend].reverse().slice(0, 14).map((row) => (
+                              <tr key={row.date}>
+                                <td style={{ fontWeight: 700, whiteSpace: 'nowrap' }}>
+                                  {new Date(`${row.date}T00:00:00`).toLocaleDateString('tr-TR', {
+                                    day: 'numeric',
+                                    month: 'short',
+                                    weekday: 'short',
+                                  })}
+                                </td>
+                                <td><strong>{row.activeUsers.toLocaleString('tr-TR')}</strong></td>
+                                <td>{row.events.toLocaleString('tr-TR')}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* PLATFORM / CITY / VERSION BREAKDOWN */}
+              {((analyticsData.osBreakdown && analyticsData.osBreakdown.length > 0) ||
+                (analyticsData.cityBreakdown && analyticsData.cityBreakdown.length > 0) ||
+                (analyticsData.appVersions && analyticsData.appVersions.length > 0)) && (
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 16, marginTop: 22 }}>
+                  {[
+                    { title: 'İşletim Sistemi', icon: Smartphone, items: analyticsData.osBreakdown || [] },
+                    { title: 'Şehir Dağılımı', icon: Globe, items: analyticsData.cityBreakdown || [] },
+                    { title: 'Uygulama Sürümü', icon: Layers, items: analyticsData.appVersions || [] },
+                  ].map(({ title, icon: Icon, items }) => (
+                    <div key={title} style={{ background: 'white', border: '1px solid #e1e6e1', borderRadius: 16, padding: 18 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: 12, fontWeight: 800, color: '#334155', marginBottom: 12 }}>
+                        <Icon size={14} />
+                        <span>{title}</span>
+                      </div>
+                      {items.length === 0 ? (
+                        <div style={{ fontSize: 12, color: '#88958c' }}>Veri yok</div>
+                      ) : (
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                          {items.slice(0, 6).map((item) => (
+                            <div key={item.name}>
+                              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, marginBottom: 3 }}>
+                                <span style={{ fontWeight: 650, color: '#1f2d25' }}>{item.name}</span>
+                                <span style={{ color: '#5c6b62', fontWeight: 700 }}>{item.count} (%{item.percentage})</span>
+                              </div>
+                              <div style={{ height: 6, background: '#edf2ee', borderRadius: 99, overflow: 'hidden' }}>
+                                <div style={{ width: `${item.percentage}%`, height: '100%', background: 'var(--ink)', borderRadius: 99 }} />
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
             </>
           )}
         </>
@@ -1465,7 +1593,7 @@ export function TrinkowAnalyticsPage() {
                 Personal API Key:
                 <input
                   type="password"
-                  placeholder="phx_xxxxxxxxxxxxxxxxxxxxxx"
+                  placeholder="phx_..."
                   value={apiKeyInput}
                   onChange={(e) => setApiKeyInput(e.target.value)}
                   style={{
@@ -1497,6 +1625,13 @@ export function TrinkowAnalyticsPage() {
           </div>
         </div>
       )}
+      <AnalyticsJsonExportModal
+        app="trinkow"
+        appLabel="Trinkow"
+        open={exportModalOpen}
+        onClose={() => setExportModalOpen(false)}
+        defaultTimeRange={timeRange}
+      />
     </div>
   );
 }

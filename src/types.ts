@@ -106,14 +106,29 @@ export type PostHogConfig = {
   hasApiKey: boolean;
 };
 
+export type TrinkowDailyPoint = {
+  date: string;
+  events: number;
+  activeUsers: number;
+};
+
 export type AnalyticsOverview = {
   config: PostHogConfig;
   totalEvents: number;
   activeUsers: number;
+  dau?: number;
+  wau?: number;
+  mau?: number;
+  stickinessPct?: number;
   topScreen: string;
   screens: ScreenView[];
   paywall: PaywallAnalysis;
   recentEvents: LiveEvent[];
+  topEvents?: KocumBenimEventStat[];
+  dailyTrend?: TrinkowDailyPoint[];
+  osBreakdown?: KocumBenimPlatformStat[];
+  cityBreakdown?: KocumBenimPlatformStat[];
+  appVersions?: KocumBenimPlatformStat[];
   behaviorSummary: string;
   timeRange: string;
 };
