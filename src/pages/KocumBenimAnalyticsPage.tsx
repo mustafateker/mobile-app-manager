@@ -10,6 +10,7 @@ import {
   Check,
   CheckCircle2,
   Clock,
+  Code2,
   Compass,
   Copy,
   CreditCard,
@@ -32,6 +33,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { api } from '../api';
+import { AnalyticsJsonExportModal } from '../components/AnalyticsJsonExportModal';
 import type {
   KocumBenimAnalyticsOverview,
   KocumBenimConfig,
@@ -79,6 +81,7 @@ export function KocumBenimAnalyticsPage() {
   const [liveConfig, setLiveConfig] = useState<KocumBenimConfig | null>(null);
   const [testingConnections, setTestingConnections] = useState(false);
   const [diagnosticsExpanded, setDiagnosticsExpanded] = useState(false);
+  const [exportModalOpen, setExportModalOpen] = useState(false);
 
   const fetchOverview = (range = timeRange) => {
     setLoading(true);
@@ -413,6 +416,17 @@ export function KocumBenimAnalyticsPage() {
             title="Yenile"
           >
             <RefreshCw size={15} className={loading ? 'spin' : ''} />
+          </button>
+
+          <button
+            type="button"
+            className="primary compact"
+            onClick={() => setExportModalOpen(true)}
+            style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
+            title="Seçili zaman aralığını filtreleyip AI için detaylı JSON olarak kopyala"
+          >
+            <Code2 size={14} />
+            <span>AI İçin JSON</span>
           </button>
 
           <button
@@ -1731,7 +1745,7 @@ export function KocumBenimAnalyticsPage() {
                   PostHog Personal API Key (phx_...)
                   <input
                     type="password"
-                    placeholder={cfg?.hasPosthogApiKey ? '•••••••• (kayıtlı — değiştirmek için girin)' : 'phx_xxxxxxxxxxxxxxxx'}
+                    placeholder={cfg?.hasPosthogApiKey ? '•••••••• (kayıtlı — değiştirmek için girin)' : 'phx_...'}
                     value={phKeyInput}
                     onChange={(e) => setPhKeyInput(e.target.value)}
                     style={{ width: '100%', padding: 10, borderRadius: 10, border: '1px solid var(--line)', marginTop: 5, fontFamily: 'monospace' }}
@@ -1785,7 +1799,7 @@ export function KocumBenimAnalyticsPage() {
                 RevenueCat Secret API Key (Canlı Koçum Pro & MRR için opsiyonel)
                 <input
                   type="password"
-                  placeholder={cfg?.revenuecatConfigured ? '•••••••• (kayıtlı — değiştirmek için girin)' : 'sk_xxxxxxxxxxxxxxxx'}
+                  placeholder={cfg?.revenuecatConfigured ? '•••••••• (kayıtlı — değiştirmek için girin)' : 'sk_...'}
                   value={rcKeyInput}
                   onChange={(e) => setRcKeyInput(e.target.value)}
                   style={{ width: '100%', padding: 10, borderRadius: 10, border: '1px solid var(--line)', marginTop: 5, fontFamily: 'monospace' }}
@@ -1842,6 +1856,13 @@ export function KocumBenimAnalyticsPage() {
           </div>
         </div>
       )}
+      <AnalyticsJsonExportModal
+        app="kocum-benim"
+        appLabel="Koçum Benim"
+        open={exportModalOpen}
+        onClose={() => setExportModalOpen(false)}
+        defaultTimeRange={timeRange}
+      />
     </div>
   );
 }
