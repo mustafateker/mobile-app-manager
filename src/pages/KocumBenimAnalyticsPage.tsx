@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import {
   Activity,
+  AlertTriangle,
   ArrowDownRight,
   ArrowLeft,
   ArrowRight,
@@ -28,10 +29,12 @@ import {
   TrendingUp,
   UserCheck,
   Users,
+  XCircle,
 } from 'lucide-react';
 import { api } from '../api';
 import type {
   KocumBenimAnalyticsOverview,
+  KocumBenimConfig,
   KocumBenimUsersResponse,
 } from '../types';
 
@@ -72,6 +75,10 @@ export function KocumBenimAnalyticsPage() {
   const [rcKeyInput, setRcKeyInput] = useState('');
   const [saveLoading, setSaveLoading] = useState(false);
   const [saveMessage, setSaveMessage] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [liveConfig, setLiveConfig] = useState<KocumBenimConfig | null>(null);
+  const [testingConnections, setTestingConnections] = useState(false);
+  const [diagnosticsExpanded, setDiagnosticsExpanded] = useState(false);
 
   const fetchOverview = (range = timeRange) => {
     setLoading(true);
@@ -79,6 +86,7 @@ export function KocumBenimAnalyticsPage() {
     api<KocumBenimAnalyticsOverview>(`/v1/analytics/kocum-benim?time_range=${range}`)
       .then((res) => {
         setData(res);
+        setLiveConfig(res.config);
         setPhProjectInput(res.config.posthogProjectId || '');
         setPhHostInput(res.config.posthogHost || 'https://eu.i.posthog.com');
         setMongoDbInput(res.config.mongodbDb || 'kocum_benim');
@@ -88,6 +96,21 @@ export function KocumBenimAnalyticsPage() {
         setError(err?.message || 'Koçum Benim analitik verileri alınamadı.');
         setLoading(false);
       });
+  };
+
+  const handleTestConnections = async () => {
+    setTestingConnections(true);
+    try {
+      const tested = await api<KocumBenimConfig>('/v1/analytics/kocum-benim/test', {
+        method: 'POST',
+      });
+      setLiveConfig(tested);
+      setDiagnosticsExpanded(true);
+    } catch {
+      // ignore
+    } finally {
+      setTestingConnections(false);
+    }
   };
 
   const fetchUsers = (page = userPage, filter = userFilter, search = userSearch) => {
@@ -135,6 +158,7 @@ export function KocumBenimAnalyticsPage() {
     e.preventDefault();
     setSaveLoading(true);
     setSaveMessage(null);
+    setSaveError(null);
 
     const payload: Record<string, string> = {};
     if (phKeyInput.trim()) payload.posthogPersonalApiKey = phKeyInput.trim();
@@ -145,22 +169,30 @@ export function KocumBenimAnalyticsPage() {
     if (rcKeyInput.trim()) payload.revenuecatSecretKey = rcKeyInput.trim();
 
     try {
-      await api('/v1/analytics/kocum-benim/config', {
+      const tested = await api<KocumBenimConfig>('/v1/analytics/kocum-benim/config?verify=true', {
         method: 'POST',
         body: JSON.stringify(payload),
       });
-      setSaveMessage('Bağlantı ayarları kalıcı olarak kaydedildi. Veriler yenileniyor…');
+      setLiveConfig(tested);
       setPhKeyInput('');
       setMongoUriInput('');
       setRcKeyInput('');
-      setTimeout(() => {
-        setConfigModalOpen(false);
-        setSaveMessage(null);
+
+      const hasFailure = Boolean(tested.mongodbError || tested.posthogError || tested.revenuecatError);
+      if (hasFailure) {
+        setSaveError('Ayarlar kaydedildi ancak bir veya daha fazla serviste bağlantı hatası var. Aşağıdaki detayları inceleyin.');
         fetchOverview(timeRange);
-        if (activeTab === 'users') fetchUsers(1, userFilter, userSearch);
-      }, 900);
-    } catch {
-      setSaveMessage('Ayarlar kaydedilemedi. Lütfen alanları kontrol edin.');
+      } else {
+        setSaveMessage('Bağlantı ayarları kaydedildi ve tüm yapılandırılmış servisler doğrulandı. Veriler yenileniyor…');
+        setTimeout(() => {
+          setConfigModalOpen(false);
+          setSaveMessage(null);
+          fetchOverview(timeRange);
+          if (activeTab === 'users') fetchUsers(1, userFilter, userSearch);
+        }, 1000);
+      }
+    } catch (err: any) {
+      setSaveError(err?.message || 'Ayarlar kaydedilemedi. Lütfen alanları kontrol edin.');
     } finally {
       setSaveLoading(false);
     }
@@ -168,7 +200,39 @@ export function KocumBenimAnalyticsPage() {
 
   const eng = data?.engagement;
   const prem = data?.premium;
-  const cfg = data?.config;
+  const cfg = liveConfig ?? data?.config;
+
+  const diagnosticItems = [
+    {
+      id: 'mongodb',
+      label: 'MongoDB',
+      connected: Boolean(cfg?.mongodbConnected),
+      configured: Boolean(cfg?.mongodbConfigured),
+      error: cfg?.mongodbError || null,
+      hint: cfg?.mongodbHint || null,
+      icon: Database,
+    },
+    {
+      id: 'posthog',
+      label: 'PostHog',
+      connected: Boolean(cfg?.posthogConnected),
+      configured: Boolean(cfg?.posthogConfigured),
+      error: cfg?.posthogError || null,
+      hint: cfg?.posthogHint || null,
+      icon: Activity,
+    },
+    {
+      id: 'revenuecat',
+      label: 'RevenueCat',
+      connected: Boolean(cfg?.revenuecatConnected),
+      configured: Boolean(cfg?.revenuecatConfigured),
+      error: cfg?.revenuecatError || null,
+      hint: cfg?.revenuecatHint || null,
+      icon: Crown,
+    },
+  ];
+  const hasAnyError = diagnosticItems.some((item) => Boolean(item.error));
+  const hasDisconnected = diagnosticItems.some((item) => !item.connected);
 
   const maxDailyActive = Math.max(
     1,
@@ -354,7 +418,23 @@ export function KocumBenimAnalyticsPage() {
           <button
             type="button"
             className="secondary compact"
-            onClick={() => setConfigModalOpen(true)}
+            onClick={handleTestConnections}
+            disabled={testingConnections}
+            style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
+            title="MongoDB, PostHog ve RevenueCat bağlantılarını canlı test et"
+          >
+            <Activity size={14} className={testingConnections ? 'spin' : ''} />
+            <span>{testingConnections ? 'Test ediliyor…' : 'Bağlantı Testi'}</span>
+          </button>
+
+          <button
+            type="button"
+            className="secondary compact"
+            onClick={() => {
+              setSaveMessage(null);
+              setSaveError(null);
+              setConfigModalOpen(true);
+            }}
             style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
           >
             <KeyRound size={14} />
@@ -362,6 +442,148 @@ export function KocumBenimAnalyticsPage() {
           </button>
         </div>
       </div>
+
+      {/* LIVE CONNECTION DIAGNOSTICS PANEL */}
+      {cfg && (hasAnyError || diagnosticsExpanded || hasDisconnected) && (
+        <section
+          style={{
+            background: hasAnyError ? '#fef2f2' : '#fffbeb',
+            border: `1px solid ${hasAnyError ? '#fecaca' : '#fde68a'}`,
+            borderRadius: 16,
+            padding: '16px 20px',
+            marginBottom: 22,
+          }}
+        >
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              gap: 12,
+              flexWrap: 'wrap',
+              marginBottom: 12,
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              {hasAnyError ? (
+                <XCircle size={18} color="#dc2626" />
+              ) : (
+                <AlertTriangle size={18} color="#d97706" />
+              )}
+              <strong style={{ fontSize: 13.5, color: hasAnyError ? '#991b1b' : '#92400e' }}>
+                {hasAnyError
+                  ? 'Bağlantı Hatası Tespit Edildi — Neden Bağlanmadığı Aşağıda Listelenmiştir'
+                  : 'Entegrasyon Durumu & Bağlantı Rehberi'}
+              </strong>
+            </div>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <button
+                type="button"
+                className="secondary compact"
+                onClick={handleTestConnections}
+                disabled={testingConnections}
+                style={{ fontSize: 12 }}
+              >
+                {testingConnections ? 'Test ediliyor…' : 'Tekrar Test Et'}
+              </button>
+              <button
+                type="button"
+                className="primary compact"
+                onClick={() => {
+                  setSaveMessage(null);
+                  setSaveError(null);
+                  setConfigModalOpen(true);
+                }}
+                style={{ fontSize: 12 }}
+              >
+                Ayarları Düzenle
+              </button>
+            </div>
+          </div>
+
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
+              gap: 12,
+            }}
+          >
+            {diagnosticItems.map((item) => {
+              const Icon = item.icon;
+              const isErr = Boolean(item.error);
+              const borderColor = item.connected
+                ? '#bbf7d0'
+                : isErr
+                ? '#fca5a5'
+                : '#e2e8e3';
+              const badgeBg = item.connected
+                ? '#dcfce7'
+                : isErr
+                ? '#fee2e2'
+                : '#f1f5f9';
+              const badgeFg = item.connected
+                ? '#15803d'
+                : isErr
+                ? '#b91c1c'
+                : '#475569';
+              return (
+                <div
+                  key={item.id}
+                  style={{
+                    background: 'white',
+                    border: `1px solid ${borderColor}`,
+                    borderRadius: 12,
+                    padding: '12px 14px',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 6,
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 750, fontSize: 13 }}>
+                      <Icon size={14} />
+                      <span>{item.label}</span>
+                    </div>
+                    <span
+                      style={{
+                        fontSize: 10.5,
+                        fontWeight: 800,
+                        padding: '2px 8px',
+                        borderRadius: 99,
+                        background: badgeBg,
+                        color: badgeFg,
+                      }}
+                    >
+                      {item.connected ? 'Canlı' : isErr ? 'Bağlantı Hatası' : 'Yapılandırılmadı'}
+                    </span>
+                  </div>
+                  {item.error && (
+                    <div
+                      style={{
+                        fontSize: 11.5,
+                        color: '#b91c1c',
+                        background: '#fef2f2',
+                        borderRadius: 8,
+                        padding: '7px 9px',
+                        fontFamily: 'monospace',
+                        lineHeight: 1.45,
+                        wordBreak: 'break-word',
+                      }}
+                    >
+                      {item.error}
+                    </div>
+                  )}
+                  {item.hint && (
+                    <div style={{ fontSize: 11.5, color: '#475569', lineHeight: 1.45 }}>
+                      {item.hint}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
 
       {loading && !data ? (
         <div className="page-loading">
@@ -420,7 +642,10 @@ export function KocumBenimAnalyticsPage() {
               <section className="metrics" style={{ marginBottom: 18 }}>
                 <div>
                   <span className="metric-icon green"><Activity /></span>
-                  <p>Aktif Öğrenci (DAU / WAU / MAU)</p>
+                  <p>
+                    Aktif Öğrenci (DAU / WAU / MAU)
+                    {!cfg?.mongodbConnected && cfg?.posthogConnected ? ' · PostHog' : ''}
+                  </p>
                   <strong>{eng.dau.toLocaleString('tr-TR')}</strong>
                   <small>
                     7g: <strong>{eng.wau}</strong> · 30g: <strong>{eng.mau}</strong> · Yapışkanlık: <strong>%{eng.stickinessPct}</strong>
@@ -1571,6 +1796,37 @@ export function KocumBenimAnalyticsPage() {
                 <div style={{ padding: 10, borderRadius: 8, background: '#eaf6ec', color: '#15803d', fontSize: 12, fontWeight: 650, display: 'flex', alignItems: 'center', gap: 8 }}>
                   <CheckCircle2 size={15} />
                   <span>{saveMessage}</span>
+                </div>
+              )}
+
+              {saveError && (
+                <div style={{ padding: 10, borderRadius: 8, background: '#fef2f2', border: '1px solid #fecaca', color: '#b91c1c', fontSize: 12, fontWeight: 650, display: 'flex', alignItems: 'flex-start', gap: 8 }}>
+                  <XCircle size={15} style={{ flexShrink: 0, marginTop: 1 }} />
+                  <span>{saveError}</span>
+                </div>
+              )}
+
+              {cfg && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6, background: '#f8faf8', border: '1px solid #e2e8e3', borderRadius: 10, padding: '10px 12px', fontSize: 11.5 }}>
+                  <div style={{ fontWeight: 800, color: '#334155', fontSize: 11 }}>CANLI BAĞLANTI SONUÇLARI</div>
+                  {diagnosticItems.map((item) => (
+                    <div key={item.id} style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <strong>{item.label}</strong>
+                        <span style={{ fontWeight: 750, color: item.connected ? '#15803d' : item.error ? '#b91c1c' : '#64748b' }}>
+                          {item.connected ? '✓ Canlı' : item.error ? '✗ Hata' : '— Girilmedi'}
+                        </span>
+                      </div>
+                      {item.error && (
+                        <div style={{ color: '#b91c1c', fontFamily: 'monospace', fontSize: 11, wordBreak: 'break-word' }}>
+                          {item.error}
+                        </div>
+                      )}
+                      {item.hint && (
+                        <div style={{ color: '#64748b', fontSize: 11 }}>{item.hint}</div>
+                      )}
+                    </div>
+                  ))}
                 </div>
               )}
 
